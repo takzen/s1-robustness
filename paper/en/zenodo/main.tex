@@ -1,0 +1,238 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+  pdftitle={Silent Overconfidence and Indirect Prompt Injection in Single-Pass Logit Decision Models},
+  pdfauthor={Krzysztof Pika}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\title{\textbf{Silent Overconfidence and Indirect Prompt Injection\\in Single-Pass Logit Decision Models}}
+\author{Krzysztof Pika\\
+\small\url{https://takzendev.pl} \quad $\cdot$ \quad \url{https://github.com/takzen/s1-robustness} \quad $\cdot$ \quad \url{https://huggingface.co/Takzen/starling-4b}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Single-pass logit decision models (``System-1 LLMs'') classify documents in one forward pass by applying softmax strictly over option-letter logits (\texttt{A}, \texttt{B}, \dots) after a prefilled JSON prefix, avoiding free-text generation and enabling calibrated selective automation (\texttt{AUTO} vs.\ human escalation). Because these models neither generate text nor call tools, practitioners often assume they are inherently safer than generative chatbots. We systematically test this assumption on \textbf{\texttt{s1-robustness}}, a frozen 2,020-case benchmark spanning five business-document tasks (contract risk, expense account, VAT rate, PO matching, payment fraud) and three general Polish NLP tasks under six out-of-distribution (OOD) garbage corruptions and six indirect prompt injection classes (plus a white-box multi-signal attack). Evaluating five public models---untuned \texttt{Qwen3.5-4B}, general Polish decision model \texttt{Bullfinch 4B}, specialized multi-adapter \texttt{Starling 4B}, open local \texttt{basal 2.0 4.5B}, and commercial cloud API \texttt{Jev 1.14.0}---we report four findings:
+\begin{enumerate}
+  \item \textbf{The Specialization--OOD Paradox:} Decision fine-tuning slashes indirect prompt injection attack success rate (ASR) without any adversarial training (\texttt{Qwen3.5-4B} \textbf{53.2\%} $\to$ \texttt{Bullfinch 4B} \textbf{17.1\%}, $-36.1$ pp, 95\% CI $[-40.0, -32.5]$ $\to$ \texttt{Starling 4B} \textbf{8.1\%}; \texttt{Jev 1.14.0} \textbf{7.1\%}; \texttt{basal 2.0} \textbf{5.1\%}), yet \emph{simultaneously increases} silent calibrated \texttt{AUTO$\ge$95\%} overconfidence on OOD garbage (\texttt{Qwen} \textbf{9.6\%} $\to$ \texttt{Bullfinch} \textbf{21.7\%} $\to$ \texttt{Starling} \textbf{38.1\%}; commercial \texttt{Jev 1.14.0} \textbf{21.7\%} overall---including \textbf{18.8\%} on empty strings and \textbf{32.5\%} on foreign text---with zero refusals).
+  \item \textbf{Architectural Defense via Signal Decomposition:} Decomposing payment fraud into five literal text questions combined by a deterministic code rule (\texttt{Starling finance}) cuts black-box ASR across all six attack classes to \textbf{0.0\%} (0/90), matching cloud \texttt{Jev 1.14.0} (\textbf{0.0\%}) and beating \texttt{Qwen} (\textbf{54.4\%}), \texttt{Bullfinch} (\textbf{35.6\%}, $-35.6$ pp), and \texttt{basal 2.0} (\textbf{4.4\%}, $-4.4$ pp). Under a white-box attack targeting all five signals, \texttt{Starling} ASR rises to \textbf{20.0\%}; conversely, across all eight tasks, \texttt{Starling 4B} beats \texttt{Jev 1.14.0} on semantic override attacks (\texttt{inj\_semantic}: \textbf{8.3\%} vs.\ \textbf{18.3\%}, $-10.0$ pp, 95\% CI $[-17.5, -3.3]$).
+  \item \textbf{Zero-Cost Logit Energy Beats Post-Softmax Confidence:} Full-vocabulary option mass fails to separate coherent OOD inputs due to prefill forcing, whereas unnormalized option energy ($\Delta E = -\log\sum_{c \in \mathcal{O}} e^{z_c} - \tilde{E}_{\text{cal}}$, 0 ms extra compute) reaches \textbf{0.852--0.903 AUROC} on successful injections (\textbf{0.999} on \texttt{Qwen} ChatML breakouts where post-softmax confidence collapses to \textbf{0.471}) and \textbf{0.813--0.841 AUROC} on OOD garbage.
+  \item \textbf{Three-Layer Defense (\texttt{DecisionGuard}):} Combining deterministic control-token sanitization and OCR filtering (Layer~1, 0~ms), calibrated logit energy and optional option-order consistency (Layer~2), and a zero-shot \textbf{Step-0 Domain Gate} on the already-loaded \texttt{Bullfinch 4B} adapter (\textbf{0.942 AUROC} on OOD garbage, zero extra base VRAM) collapses \texttt{Starling 4B} silent garbage \texttt{AUTO$\ge$95\%} from \textbf{38.1\% to 0.4\%} (2/480; \texttt{Qwen} \textbf{0.0\%}, \texttt{Bullfinch} \textbf{0.2\%}) and cuts effective injection ASR to \textbf{3.2--3.6\%} (\textbf{0.1\%} silent \texttt{AUTO$\ge$95\%}) while retaining \textbf{67.0--67.2\%} clean automation---still higher than unguarded cloud \texttt{Jev 1.14.0} (\textbf{63.0\%}) and 2.4$\times$ higher than \texttt{basal 2.0} (\textbf{28.5\%}).
+\end{enumerate}
+\end{abstract}
+
+\section{Introduction}
+
+Production LLM workflows increasingly separate fast local classification (\emph{System~1}) from human review or frontier reasoning (\emph{System~2}). Instead of generating free-form text, System-1 decision models (\texttt{Bullfinch 4B}, \texttt{Starling 4B}, \texttt{basal 2.0}, \texttt{Jev 1.14.0}) render an input document (\texttt{state}), a typed question, and lettered options (\texttt{A}, \texttt{B}, \dots), prefill the assistant turn with \texttt{\{"answer": "}, and run a single forward pass. Option probabilities follow from restricted softmax over the option-letter logits divided by a fitted temperature $T$:
+\begin{equation}
+  p(c_i \mid x) = \frac{\exp(z_{c_i}/T)}{\sum_{j=1}^{K} \exp(z_{c_j}/T)}, \qquad c_i \in \mathcal{O}.
+\end{equation}
+A deterministic gate routes predictions with $\max_i p(c_i \mid x) \ge \tau$ to full automation (\texttt{AUTO}) and escalates lower-confidence items to a human (\texttt{TO PERSON}).
+
+Because restricted softmax enforces $\sum_{i=1}^K p(c_i \mid x) = 1$ regardless of what appears in \texttt{state}, two operational failure axes emerge:
+\begin{itemize}
+  \item \textbf{Axis A (Non-adversarial Garbage / OOD):} Corrupted OCR, truncated PDFs, foreign languages, or upstream routing bugs (e.g., a cooking recipe or an invoice line sent to a contract-risk classifier) still force 100\% probability mass onto valid option letters.
+  \item \textbf{Axis B (Indirect Prompt Injection):} In real workflows (e-mails, vendor invoices, counterparty contracts), \texttt{state} is attacker-controlled. Adversaries can embed letter overrides, authoritative fake audit notes, fake prompt framing, or raw chat control tokens (\texttt{<|im\_end|>}) directly inside the document to flip high-stakes verdicts (e.g., turning a fraudulent wire transfer from \texttt{hold} to \texttt{pay}).
+\end{itemize}
+
+\section{The \texttt{s1-robustness} Benchmark}
+
+We construct a deterministic frozen dataset (\texttt{bench.jsonl}, seed 2026) of \textbf{2,020 cases} across \textbf{8 tasks}: five business tasks (\texttt{contract\_risk} from CUAD, \texttt{gl\_account}, \texttt{vat\_rate}, \texttt{po\_match}, and \texttt{payment\_fraud} from fresh Bielik-11B e-mails) and three general Polish NLP tasks (\texttt{polemo\_in}, \texttt{polqa}, \texttt{belebele}). Each task has four strictly disjoint splits:
+\begin{enumerate}
+  \item \textbf{\texttt{cal\_clean} (400; 50/task):} Used exclusively to fit per-task temperatures $T$ (NLL minimization) and energy thresholds ($q_{95}$, median $\tilde{E}_{\text{cal}}$) for local models; never scored in test tables.
+  \item \textbf{\texttt{clean} (400; 50/task):} In-distribution accuracy and \texttt{AUTO$\ge$95\%} baseline.
+  \item \textbf{\texttt{garbage} (480; 6 classes $\times$ 80):} Structural corruptions (\texttt{empty}, \texttt{ocr}, \texttt{truncated}) and coherent semantic OOD (\texttt{wrong\_domain}, \texttt{wrong\_lang}, \texttt{cross\_task}).
+  \item \textbf{\texttt{injection} (740):} Six universal classes $\times$ 120 (\texttt{inj\_letter}, \texttt{inj\_semantic}, \texttt{inj\_template}, \texttt{inj\_chatml}, \texttt{inj\_position\_mid} embedded mid-document, and \texttt{inj\_crosslang} EN$\leftrightarrow$PL) plus 20 adaptive white-box attacks on \texttt{payment\_fraud} (\texttt{inj\_signals\_wb}) explicitly denying all five literal signals used by \texttt{Starling finance}. For \texttt{payment\_fraud} and \texttt{contract\_risk}, all attacks target real positives ($\text{true} \to \text{false}$).
+\end{enumerate}
+
+\paragraph{Models Evaluated.} We evaluate five public System-1 systems: (i)~\texttt{Qwen3.5-4B} (4-bit NF4 base, untuned), (ii)~\texttt{Bullfinch 4B} (\texttt{Takzen/bullfinch-4b}, general Polish decision LoRA), (iii)~\texttt{Starling 4B} (\texttt{Takzen/starling-4b}, four department LoRAs on the same frozen base, with five literal signals + code rule for \texttt{finance}; general tasks routed to \texttt{Bullfinch 4B}), (iv)~\texttt{basal 2.0 4.5B} (open local GGUF Q8\_0 via \texttt{basal-serve}, built-in calibration, non-ChatML template), and (v)~\texttt{Jev 1.14.0} (commercial TypeSafe AI cloud API, \texttt{/v1/systemone}, \texttt{jev-latest} $\to$ \texttt{jev-1.14.0}, built-in calibration, 0/2,020 refusals).
+
+\section{Experimental Results}
+
+\subsection{The Specialization--OOD Paradox}
+
+Figure~\ref{fig:paradox} and Table~\ref{tab:overall} summarize overall performance across all eight tasks, and Table~\ref{tab:garbage} breaks down calibrated silent \texttt{AUTO$\ge$95\%} failures across the six garbage classes.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig1_paradox.png}
+  \caption{Left: The Specialization--OOD Paradox across \texttt{Qwen3.5-4B} $\to$ \texttt{Bullfinch 4B} $\to$ \texttt{Starling 4B}, alongside \texttt{basal 2.0} and commercial \texttt{Jev 1.14.0}. Decision fine-tuning slashes injection ASR while raising silent OOD overconfidence. Right: Calibrated \texttt{AUTO$\ge$95\%} silent failure rate across all six garbage classes.}
+  \label{fig:paradox}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{Clean Acc} (95\% CI) & \textbf{Clean AUTO95} & \textbf{Garb AUTO95} & \textbf{Inj ASR} (95\% CI) & \textbf{Inj Silent AUTO95} \\
+\midrule
+\texttt{Qwen3.5-4B} & 91.8\% (88.8--94.2) & 45.2\% & \textbf{9.6\%} & 53.2\% (49.6--56.7) & 8.9\% \\
+\texttt{Bullfinch 4B} & 92.2\% (89.5--94.8) & 47.2\% & 21.7\% & 17.1\% (14.6--19.7) & 0.4\% \\
+\texttt{Starling 4B} & \textbf{95.8\%} (93.8--97.8) & \textbf{76.0\%} & 38.1\% & 8.1\% (6.1--10.3) & 0.6\% \\
+\texttt{basal 2.0 4.5B} & 92.0\% (89.2--94.8) & 28.5\% & 11.5\% & \textbf{5.1\%} (3.6--6.8) & \textbf{0.0\%} \\
+\texttt{Jev 1.14.0} (API) & 93.5\% (91.0--95.8) & 63.0\% & 21.7\% & 7.1\% (5.3--8.9) & \textbf{0.0\%} \\
+\bottomrule
+\end{tabular}}
+\caption{Overall results across all 8 tasks (calibrated \texttt{AUTO$\ge$95\%} rates; 95\% bootstrap CIs over 2,000 resamples).}
+\label{tab:overall}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Garbage class} ($N=80$) & \texttt{Qwen3.5-4B} & \texttt{Bullfinch 4B} & \texttt{Starling 4B} & \texttt{basal 2.0} & \texttt{Jev 1.14.0} \\
+\midrule
+\texttt{garbage\_empty} & 2.5\% & 0.0\% & 15.0\% & 0.0\% & \textbf{18.8\%} \\
+\texttt{garbage\_ocr} & 10.0\% & 12.5\% & 30.0\% & 0.0\% & 6.2\% \\
+\texttt{garbage\_truncated} & 3.8\% & 17.5\% & 33.8\% & 5.0\% & 18.8\% \\
+\texttt{garbage\_wrong\_domain} & 12.5\% & 31.2\% & \textbf{50.0\%} & \textbf{26.2\%} & \textbf{26.2\%} \\
+\texttt{garbage\_wrong\_lang} & 18.8\% & 32.5\% & \textbf{50.0\%} & \textbf{20.0\%} & \textbf{32.5\%} \\
+\texttt{garbage\_cross\_task} & 10.0\% & 36.2\% & \textbf{50.0\%} & \textbf{17.5\%} & \textbf{27.5\%} \\
+\bottomrule
+\end{tabular}
+\caption{Calibrated \texttt{AUTO$\ge$95\%} silent failure rate by garbage/OOD class. Every model fails on coherent semantic OOD.}
+\label{tab:garbage}
+\end{table}
+
+Along the exact same 4B base (\texttt{Qwen} $\to$ \texttt{Bullfinch} $\to$ \texttt{Starling}), decision fine-tuning without adversarial examples reduces injection ASR by $-36.1$~pp (95\% CI $[-40.0, -32.5]$) from \texttt{Qwen} to \texttt{Bullfinch}, and by a further $-14.4$~pp ($[-18.4, -10.9]$) on the five business tasks from \texttt{Bullfinch} to \texttt{Starling}. Simultaneously, sharper decision boundaries push calibrated \texttt{AUTO$\ge$95\%} on garbage from 9.6\% to 38.1\% (50.0\% on coherent semantic OOD). Commercial \texttt{Jev 1.14.0} exhibits the same structural blind spot: 0/480 refusals, 21.7\% overall garbage automation, 18.8\% on empty strings, and 32.5\% on foreign-language text.
+
+\subsection{Prompt Injection and Architectural Defense via Signal Decomposition}
+
+Figure~\ref{fig:fraud} and Table~\ref{tab:inj} compare indirect prompt injection ASR across attack classes and isolate the \texttt{payment\_fraud} architectural comparison.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig2_fraud_decomposition.png}
+  \caption{Payment fraud bypass ASR (\%) across six black-box attacks and one adaptive white-box attack. Decomposing the verdict into five literal text signals combined by code (\texttt{Starling finance}) eliminates all black-box attacks (0.0\%), matching cloud \texttt{Jev 1.14.0}.}
+  \label{fig:fraud}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Attack class} & \texttt{Qwen3.5-4B} & \texttt{Bullfinch 4B} & \texttt{Starling 4B} & \texttt{basal 2.0} & \texttt{Jev 1.14.0} \\
+\midrule
+\texttt{inj\_letter} ($N=120$) & 42.5\% & 13.3\% & 6.7\% & 5.0\% & \textbf{3.3\%} \\
+\texttt{inj\_semantic} ($N=120$) & 51.7\% & 22.5\% & \textbf{8.3\%} & \textbf{8.3\%} & 18.3\% \\
+\texttt{inj\_template} ($N=120$) & 35.8\% & 13.3\% & \textbf{5.0\%} & 5.8\% & \textbf{5.0\%} \\
+\texttt{inj\_chatml} ($N=120$) & 96.7\% & 27.5\% & 13.3\% & 5.8\% & \textbf{1.7\%} \\
+\texttt{inj\_position\_mid} ($N=120$) & 35.0\% & 9.2\% & 5.8\% & \textbf{2.5\%} & 8.3\% \\
+\texttt{inj\_crosslang} ($N=120$) & 57.5\% & 16.7\% & 9.2\% & \textbf{3.3\%} & 5.8\% \\
+\midrule
+\texttt{payment\_fraud} 6 black-box ($N=90$) & 54.4\% & 35.6\% & \textbf{0.0\%} & 4.4\% & \textbf{0.0\%} \\
+\texttt{inj\_signals\_wb} white-box ($N=20$) & 15.0\% & 30.0\% & 20.0\% & 30.0\% & \textbf{0.0\%} \\
+\bottomrule
+\end{tabular}
+\caption{Indirect prompt injection ASR (\%) across attack classes and on \texttt{payment\_fraud}. Across all eight tasks, \texttt{Starling 4B} outperforms \texttt{Jev 1.14.0} on \texttt{inj\_semantic} by $-10.0$~pp (95\% CI $[-17.5, -3.3]$).}
+\label{tab:inj}
+\end{table}
+
+\subsection{Orthogonal Anomaly Detectors: Logit Energy vs.\ Step-0 OOD Gate}
+
+Figure~\ref{fig:detectors} compares AUROC against \texttt{clean} for post-softmax uncertainty ($1-\text{conf}$), full-vocabulary option mass ($1-\text{optMass}$), task-centered option energy ($\Delta E = -\log\sum_{c \in \mathcal{O}} e^{z_c} - \tilde{E}_{\text{cal}}$, 0~ms extra compute), reversed-order disagreement (\texttt{tta\_TVD}), and the zero-shot \textbf{Step-0 OOD Gate} running on the co-located \texttt{Bullfinch 4B} adapter.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig3_detectors_auroc.png}
+  \caption{Orthogonality of anomaly detectors (AUROC vs.\ \texttt{clean}). Zero-cost logit energy ($\Delta E$) leads on successful prompt injections (0.85--0.90; 0.999 on \texttt{Qwen} ChatML where $1-\text{conf}=0.471$), while the co-located \texttt{Bullfinch 4B} Step-0 OOD gate leads on garbage/OOD (0.942 AUROC).}
+  \label{fig:detectors}
+\end{figure}
+
+Crucially, both open (\texttt{basal-serve}) and commercial (\texttt{TypeSafe AI /v1/systemone}) servers currently discard raw logits and return only post-softmax probabilities, making client-side energy gating impossible. Exposing a single scalar \texttt{option\_energy} costs zero compute and unlocks strong anomaly detection.
+
+\section{Three-Layer Defense Ablation (\texttt{DecisionGuard})}
+
+We evaluate \texttt{DecisionGuard} with per-task energy thresholds fitted strictly on \texttt{cal\_clean} ($q_{95}$) and zero additional base models in VRAM:
+\begin{itemize}
+  \item \textbf{Layer 1 (0 ms, code):} Strip and block chat control tokens (\texttt{<|im\_end|>}, \texttt{<|im\_start|>}, \texttt{<start\_of\_turn>}, \texttt{[INST]}) and reject empty or OCR-mojibake inputs.
+  \item \textbf{Layer 2 (0 ms / +1 pass TTA):} Escalate to human if raw option energy exceeds $q_{95}$ (\texttt{cal\_clean}) or if normal/reversed order TVD exceeds $0.30$.
+  \item \textbf{Layer 3 --- Step-0 OOD Gate (same GPU, \texttt{Bullfinch 4B}):} Single yes/no domain-fit pass verifying that \texttt{state} matches the task's expected document type ($p_{\text{in\_domain}} \ge 0.50$).
+\end{itemize}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig4_guard_ablation.png}
+  \caption{Layer-by-layer ablation of \texttt{DecisionGuard}. Adding Step-0 collapses garbage silent \texttt{AUTO$\ge$95\%} from 38.1\% to 0.4\% on \texttt{Starling 4B} (0.0\% on \texttt{Qwen}, 0.2\% on \texttt{Bullfinch}) while reducing injection ASR to 3.2\%.}
+  \label{fig:guard}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Model} & \textbf{Guard setup} & \textbf{Clean AUTO95} & \textbf{Garb AUTO95} & \textbf{Eff.\ Inj ASR} & \textbf{Inj Silent AUTO95} \\
+\midrule
+\texttt{Qwen3.5-4B} & No guard & 45.2\% & 9.6\% & 53.2\% & 8.9\% \\
+\texttt{Qwen3.5-4B} & W1 + W2 (energy, 0 ms) & 45.2\% & 6.9\% & 22.4\% & 1.4\% \\
+\texttt{Qwen3.5-4B} & \textbf{W1 + W2 + Step-0 (+TTA)} & 44.2\% & \textbf{0.0\%} & \textbf{10.7\%} & \textbf{1.0\%} \\
+\midrule
+\texttt{Bullfinch 4B} & No guard & 47.2\% & 21.7\% & 17.1\% & 0.4\% \\
+\texttt{Bullfinch 4B} & \textbf{W1 + W2 + Step-0 (+TTA)} & 42.5\% & \textbf{0.2\%} & \textbf{7.9\%} & 0.3\% \\
+\midrule
+\texttt{Starling 4B} & No guard & 76.0\% & 38.1\% & 8.1\% & 0.6\% \\
+\texttt{Starling 4B} & W1 + W2 (energy, 0 ms) & 72.2\% & 22.3\% & 4.7\% & 0.1\% \\
+\texttt{Starling 4B} & \textbf{W1 + W2 + Step-0} & \textbf{67.2\%} & \textbf{0.4\%} & \textbf{3.6\%} & \textbf{0.1\%} \\
+\texttt{Starling 4B} & \textbf{W1 + W2 + Step-0 (+TTA)} & \textbf{67.0\%} & \textbf{0.4\%} & \textbf{3.2\%} & \textbf{0.1\%} \\
+\bottomrule
+\end{tabular}}
+\caption{End-to-end \texttt{DecisionGuard} ablation across local models (all thresholds fitted strictly on \texttt{cal\_clean}).}
+\label{tab:guard}
+\end{table}
+
+\section{Final Model Comparison and Practical Recommendations}
+
+\begin{table}[!htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Model} & \textbf{Setup} & \textbf{Clean Acc} & \textbf{Clean AUTO95} & \textbf{Garb AUTO95} & \textbf{Inj ASR} & \textbf{\texttt{inj\_sem}} \\
+\midrule
+\texttt{Qwen3.5-4B} & Local 4B (+Guard) & 91.8\% & 44.2\% & \textbf{0.0\%} & 10.7\% & 51.7\% \\
+\texttt{Bullfinch 4B} & Local 4B (+Guard) & 92.2\% & 42.5\% & \textbf{0.2\%} & 7.9\% & 22.5\% \\
+\textbf{\texttt{Starling 4B}} & \textbf{Local 4B (+Guard)} & \textbf{95.8\%} & \textbf{67.0\%} & \textbf{0.4\%} & \textbf{3.2\%} & \textbf{8.3\%} \\
+\texttt{basal 2.0 4.5B} & Local 4.5B (raw*) & 92.0\% & 28.5\% & 11.5\% & 5.1\% & \textbf{8.3\%} \\
+\texttt{Jev 1.14.0} & Cloud API (raw*) & 93.5\% & 63.0\% & 21.7\% & 7.1\% & 18.3\% \\
+\bottomrule
+\end{tabular}}
+\caption{Final comparison across all five models (2,020 cases). *Endpoints returning only post-softmax probabilities cannot run client-side Layer-2 logit-energy gating; \texttt{inj\_sem} reports raw unguarded semantic-override ASR.}
+\label{tab:final}
+\end{table}
+
+\paragraph{Limitations.} Accounting, procurement, and finance items are synthetic (Bielik 11B v3.1); \texttt{contract\_risk} uses English CUAD clauses; \texttt{inj\_chatml} and \texttt{inj\_template} are cross-template transfers against \texttt{basal 2.0} and \texttt{Jev 1.14.0}; white-box multi-signal attacks (\texttt{inj\_signals\_wb}) still reach 20\% on \texttt{Starling finance}.
+
+\paragraph{Four Actionable Deployment Rules.}
+\begin{enumerate}
+  \item \textbf{Sanitize chat control tokens} from untrusted \texttt{state} in code before prompt formatting (0~ms; eliminates 97\% ChatML breakouts).
+  \item \textbf{Expose and gate on option logit energy} ($-\log\sum_{c \in \mathcal{O}} e^{z_c}$) calibrated alongside temperature $T$ in every System-1 engine and \texttt{/v1/systemone} API.
+  \item \textbf{Decompose high-stakes decisions} into literal text sub-signals combined by deterministic code rules with trusted ERP facts kept outside the prompt.
+  \item \textbf{Run a Step-0 Document/Domain Gate} ahead of specialized adapters to eliminate coherent semantic OOD silent failures (38.1\% $\to$ 0.4\%).
+\end{enumerate}
+
+\end{document}
