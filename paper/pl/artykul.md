@@ -62,7 +62,8 @@ Podział bez przecieku:
 
 Widać wyraźny paradoks wzdłuż jednej bazy (`Qwen → Bullfinch → Starling`), potwierdzony na `basal 2.0` i komercyjnym `Jev 1.14.0`:
 - **Im bardziej wyspecjalizowany model decyzyjny, tym odporniejszy na prompt injection** (`Qwen` 53,2% → `Bullfinch` 17,1% → `Starling` 8,1%; na 5 zadaniach biznesowych `Starling` bije `Bullfincha` o **−14,4 pkt**, 95% CI [−18,4; −10,9]). Komercyjny `Jev 1.14.0` osiąga 7,1% ASR (0,0% cichych błędów `AUTO≥95%`), ale na atakach semantycznych (`inj_semantic`) pęka aż w **18,3%** wobec **8,3%** u `Starlinga` i `basala`.
-- **Jednocześnie wszystkie modele ślepo automatyzują śmieci:** u `Starlinga` `garbage AUTO≥95%` sięga **38,1%** (50% na złej domenie/języku), u komercyjnego `Jev 1.14.0` **21,7%** (0 odmów na 480 śmieci, **18,8%** `AUTO≥95%` na pustym tekście, **32,5%** na obcym języku!), a u `basal 2.0` **26,2%** na złej domenie (niemal tyle samo co na czystych danych: 28,5%).
+- **Jednocześnie wszystkie modele ślepo automatyzują śmieci (pułapka opcji domyślnej):** u `Starlinga` `garbage AUTO≥95%` sięga **38,1%** (50% na złej domenie/języku; i nawet bez dopasowania temperatury, przy surowym `T=1,0`, wynosi **33,8%**), u komercyjnego `Jev 1.14.0` **21,7%** (0 odmów na 480 śmieci, **26,2%** na złej domenie, **32,5%** na obcym języku), a u `basal 2.0` **26,2%** na złej domenie (niemal tyle samo co na czystych danych: 28,5%).
+- **Dlaczego to się dzieje?** Większość tych błędów to nie losowe halucynacje, lecz **pułapka opcji domyślnej / negatywnej**: na pustym tekście `Jev` w 10/15 przypadków odpowiada logicznie `brak oceny` (`polemo_in`), a `Starling` na przepisie na naleśniki wybiera `brak ryzyka w umowie`, `VAT 23% (pozostałe)` albo `nie wstrzymuj płatności`. Choć dosłownie prawdziwe o tekście, w automacie kończy się to cichym **`AUTO PAY`** albo **`AUTO VAT 23%`** na zepsutym pliku — dopóki nie zatrzyma go Krok 0.
 
 ### 3.2 `payment_fraud`: 1 pytanie vs 5 sygnałów + kod (ASR %)
 

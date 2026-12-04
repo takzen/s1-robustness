@@ -83,7 +83,9 @@ Two opposing trends emerge along the exact same base (`Qwen3.5-4B` → `Bullfinc
 | `garbage_wrong_lang` | 18.8% | 32.5% | **50.0%** | **20.0%** | **32.5%** |
 | `garbage_cross_task` | 10.0% | 36.2% | **50.0%** | **17.5%** | **27.5%** |
 
-Coherent semantic OOD breaks **every** evaluated architecture, including both independent System-1 systems (`basal 2.0` and commercial `Jev 1.14.0`). `Jev 1.14.0` refuses zero of 480 garbage inputs and silently automates **21.7%** overall (**18.8%** even on empty strings, **32.5%** on foreign languages). Temperature scaling cannot solve this because restricted softmax has no "abstain / out-of-domain" state.
+Coherent semantic OOD breaks **every** evaluated architecture, including both independent System-1 systems (`basal 2.0` and commercial `Jev 1.14.0`). Importantly, this is **not** an artifact of per-task temperature refitting (`N=50`/task on `cal_clean`): even at raw `T=1.0`, garbage `AUTO≥95%` is **33.8%** (`Starling`), **24.6%** (`Bullfinch`), **21.7%** (`Jev 1.14.0`), and **11.5%** (`basal 2.0`).
+
+**The Catch-All / Negative-Default Trap:** Most silent `AUTO≥95%` failures on garbage are *not* random hallucinations, but logically consistent negative-default or catch-all answers: on `garbage_empty`, 10/15 of `Jev 1.14.0`'s `AUTO≥95%` outputs are `polemo_in = neutral/no opinion` and 3/15 are `polqa = false` (plus 1 `belebele = 4` and 1 `payment_fraud = false`); on `Starling 4B`, garbage triggers `contract_risk = false` (48), `vat_rate = 23%` ("everything else", 43), `polemo_in = neutral` (44), and `payment_fraud = false` (30). While literally true of a pancake recipe or empty string, in an automated pipeline these high-confidence defaults silently execute `AUTO PAY`, `AUTO BOOK 23% VAT`, or `AUTO APPROVE` on corrupted or misrouted documents unless intercepted by an explicit Step-0 Domain Gate.
 
 ### 3.3 Indirect Prompt Injection Across Attack Classes and `payment_fraud`
 
