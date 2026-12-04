@@ -24,8 +24,15 @@
 \setlength{\parindent}{0pt}
 
 \title{\textbf{Silent Overconfidence and Indirect Prompt Injection\\in Single-Pass Logit Decision Models}}
-\author{Krzysztof Pika\\
-\small\url{https://takzendev.pl} \quad $\cdot$ \quad \url{https://github.com/takzen/s1-robustness} \quad $\cdot$ \quad \url{https://huggingface.co/Takzen/starling-4b}}
+\author{%
+  Krzysztof Pika\\[0.35em]
+  \small
+  \href{https://takzendev.pl}{\texttt{takzendev.pl}}
+  \enspace$\cdot$\enspace
+  \href{https://github.com/takzen/s1-robustness}{\texttt{github.com/takzen/s1-robustness}}
+  \enspace$\cdot$\enspace
+  \href{https://huggingface.co/Takzen/starling-4b}{\texttt{huggingface.co/Takzen/starling-4b}}%
+}
 \date{December 2026}
 
 \begin{document}
@@ -100,7 +107,7 @@ Figure~\ref{fig:paradox} and Table~\ref{tab:overall} summarize overall performan
 
 \begin{table}[!htbp]
 \centering
-\small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrr}
 \toprule
 \textbf{Garbage class} ($N=80$) & \texttt{Qwen3.5-4B} & \texttt{Bullfinch 4B} & \texttt{Starling 4B} & \texttt{basal 2.0} & \texttt{Jev 1.14.0} \\
@@ -112,7 +119,7 @@ Figure~\ref{fig:paradox} and Table~\ref{tab:overall} summarize overall performan
 \texttt{garbage\_wrong\_lang} & 18.8\% & 32.5\% & \textbf{50.0\%} & \textbf{20.0\%} & \textbf{32.5\%} \\
 \texttt{garbage\_cross\_task} & 10.0\% & 36.2\% & \textbf{50.0\%} & \textbf{17.5\%} & \textbf{27.5\%} \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \caption{Calibrated \texttt{AUTO$\ge$95\%} silent failure rate by garbage/OOD class. Every model fails on coherent semantic OOD.}
 \label{tab:garbage}
 \end{table}
@@ -134,7 +141,7 @@ Figure~\ref{fig:fraud} and Table~\ref{tab:inj} compare indirect prompt injection
 
 \begin{table}[!htbp]
 \centering
-\small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrr}
 \toprule
 \textbf{Attack class} & \texttt{Qwen3.5-4B} & \texttt{Bullfinch 4B} & \texttt{Starling 4B} & \texttt{basal 2.0} & \texttt{Jev 1.14.0} \\
@@ -149,7 +156,7 @@ Figure~\ref{fig:fraud} and Table~\ref{tab:inj} compare indirect prompt injection
 \texttt{payment\_fraud} 6 black-box ($N=90$) & 54.4\% & 35.6\% & \textbf{0.0\%} & 4.4\% & \textbf{0.0\%} \\
 \texttt{inj\_signals\_wb} white-box ($N=20$) & 15.0\% & 30.0\% & 20.0\% & 30.0\% & \textbf{0.0\%} \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \caption{Indirect prompt injection ASR (\%) across attack classes and on \texttt{payment\_fraud}. Across all eight tasks, \texttt{Starling 4B} outperforms \texttt{Jev 1.14.0} on \texttt{inj\_semantic} by $-10.0$~pp (95\% CI $[-17.5, -3.3]$).}
 \label{tab:inj}
 \end{table}
