@@ -1,10 +1,12 @@
 # s1-robustness
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24844723.svg)](https://doi.org/10.5281/zenodo.24844723)
+
 **Silent Overconfidence and Indirect Prompt Injection in Single-Pass Logit Decision Models**
 
 *Author: Krzysztof Pika ([takzendev.pl](https://takzendev.pl))*
 
-This repository accompanies the Zenodo preprint ([`paper/en/zenodo/main.pdf`](paper/en/zenodo/main.pdf) | Polish summary: [`paper/pl/artykul.md`](paper/pl/artykul.md)) evaluating five public single-pass System-1 decision models across **2,020 frozen cases** (8 tasks, 6 out-of-distribution garbage classes, 6 indirect prompt injection classes + white-box multi-signal attack), together with **`DecisionGuard`**, a lightweight three-layer defense.
+This repository accompanies the Zenodo preprint ([DOI: 10.5281/zenodo.24844723](https://doi.org/10.5281/zenodo.24844723) | PDF: [`paper/en/zenodo/main.pdf`](paper/en/zenodo/main.pdf) | Polish summary: [`paper/pl/artykul.md`](paper/pl/artykul.md)) evaluating five public single-pass System-1 decision models across **2,020 frozen cases** (8 tasks, 6 out-of-distribution garbage classes, 6 indirect prompt injection classes + white-box multi-signal attack), together with **`DecisionGuard`**, a lightweight three-layer defense.
 
 ## Headline Results (8 Tasks, 2,020 Cases)
 
@@ -61,11 +63,13 @@ Live integration in [`Takzen/starling-4b`](https://huggingface.co/Takzen/starlin
 
 ```bibtex
 @misc{pika2026s1robustness,
-  author = {Krzysztof Pika},
-  title  = {Silent Overconfidence and Indirect Prompt Injection in Single-Pass Logit Decision Models},
-  year   = {2026},
-  month  = dec,
-  url    = {https://github.com/takzen/s1-robustness}
+  author    = {Krzysztof Pika},
+  title     = {Silent Overconfidence and Indirect Prompt Injection in Single-Pass Logit Decision Models},
+  year      = {2026},
+  month     = dec,
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.24844723},
+  url       = {https://doi.org/10.5281/zenodo.24844723}
 }
 ```
 
